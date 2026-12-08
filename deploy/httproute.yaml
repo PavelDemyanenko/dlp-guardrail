@@ -1,0 +1,54 @@
+# Два маршрута на один hostname demo.local.
+#
+# demo-app-route — основной, на него навешан EnvoyExtensionPolicy (ext_proc).
+# demo-app-sample-route — ТОЛЬКО для GET /api/demo/sample: этот эндпоинт отдаёт
+# эталонный пример с сырыми PII, которым пользователь потом отправляет на проверку.
+# Если пропустить его через DLP, в форму подставится уже замаскированный текст
+# (<CREDIT_CARD> вместо номера) и демонстрация потеряет смысл.
+#
+# Gateway API выбирает наиболее специфичный матч (Exact важнее PathPrefix),
+# поэтому /api/demo/sample уходит во второй маршрут, а остальное — в первый.
+# Политика ext_proc ссылается только на demo-app-route, поэтому обход действует
+# ровно для одного пути.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-app-sample-route
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  parentRefs:
+    - name: envoy-dlp-gateway
+  hostnames:
+    - "demo.local"
+  rules:
+    - matches:
+        - method: GET
+          path:
+            type: Exact
+            value: /api/demo/sample
+      backendRefs:
+        - name: demo-app
+          port: 80
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: demo-app-route
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  parentRefs:
+    - name: envoy-dlp-gateway
+  hostnames:
+    - "demo.local"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: demo-app
+          port: 80

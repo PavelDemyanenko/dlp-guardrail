@@ -1,0 +1,46 @@
+# EnvoyExtensionPolicy для Envoy Gateway v1.3.3.
+# Схема проверена по CRD из официального install.yaml v1.3.3:
+#   extProc[].processingMode.{request,response}.body — enum-строка
+#   (Streamed | Buffered | BufferedPartial), а НЕ вложенный объект {mode: ...}.
+#
+# allowModeOverride: true обязателен. Без него Envoy игнорирует поле mode_override
+# из gRPC-ответа адаптера, и тогда:
+#   - BUFFERED на фазе ResponseHeaders держался бы только на статическом режиме,
+#     а не на handshake;
+#   - не-JSON проходил бы БЕЗ буферизации лишь формально: тела text/plain тоже
+#     буферизовались и отправлялись в адаптер.
+# Поле появилось в EG v1.3; в v1.2.x его нет.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyExtensionPolicy
+metadata:
+  name: dlp-ext-proc-policy
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: demo-app-route
+  extProc:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: guardrail-adapter
+          namespace: default
+          port: 50051
+      processingMode:
+        request:
+          body: Buffered
+        response:
+          body: Buffered
+        allowModeOverride: true
+      # Каскад таймаутов: Presidio 38ms < Adapter 52ms < message_timeout 65ms
+      # < grpc_service 200ms. Адаптер всегда отвечает раньше message_timeout,
+      # поэтому при деградации Presidio срабатывает локальный re2 fallback.
+      messageTimeout: 65ms
+      failOpen: false
+      backendSettings:
+        timeout:
+          tcp:
+            connectTimeout: 200ms

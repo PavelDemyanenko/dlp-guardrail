@@ -1,0 +1,25 @@
+# Скрипты и манифесты обязаны оставаться с LF: core.autocrlf=true на Windows
+# иначе сделает deploy/*.sh непригодными для bash.
+*.sh text eol=lf
+Makefile text eol=lf
+*.go text eol=lf
+*.mod text eol=lf
+*.sum text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.js text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+Dockerfile text eol=lf
+
+*.png binary
+*.jpg binary
+*.svg binary
+*.mp4 binary
+*.mp4 binary
+*.png binary
+*.jpg binary
+*.gif binary
+*.gif binary

@@ -1,0 +1,13 @@
+# Конфигурация AnalyzerEngine: объявляем ru как поддерживаемый язык.
+#
+# default_score_threshold оставлен равным штатному значению образа (0), чтобы не
+# потерять слабые NER-совпадения: в nlp-config.yaml задан
+# low_confidence_score_multiplier: 0.4, и при пороге 0.35 часть сущностей PERSON
+# отсекалась бы на границе. Лишний шум не вреден — адаптер запрашивает только
+# CREDIT_CARD, EMAIL_ADDRESS и PERSON через поле entities запроса /analyze.
+
+supported_languages:
+  - en
+  - ru
+
+default_score_threshold: 0

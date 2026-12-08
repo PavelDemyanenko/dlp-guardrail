@@ -1,0 +1,37 @@
+# Реальная политика изоляции: ingress к demo-app разрешён ТОЛЬКО от
+# data-plane подов Envoy Gateway.
+#
+# Фактическое расположение проверено на кластере: Envoy Gateway создаёт прокси-поды
+# и их Service в своём собственном namespace `envoy-gateway-system`, а НЕ в
+# namespace Gateway. Метки прокси-пода:
+#   app.kubernetes.io/name=envoy
+#   app.kubernetes.io/component=proxy
+#   app.kubernetes.io/managed-by=envoy-gateway
+#   gateway.envoyproxy.io/owning-gateway-name=envoy-dlp-gateway
+#   gateway.envoyproxy.io/owning-gateway-namespace=default
+#
+# Как только endpoint попал под endpointSelector, Cilium включает для него
+# default-deny по указанному направлению, поэтому любой другой источник — включая
+# прямой curl из соседнего пода в обход шлюза — блокируется на L3/L4.
+# Kubelet-пробы Cilium пропускает штатно, поэтому readiness/liveness не ломаются.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: demo-app-ingress-only-envoy
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  endpointSelector:
+    matchLabels:
+      app: demo-app
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: envoy-dlp-gateway
+            gateway.envoyproxy.io/owning-gateway-namespace: default
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

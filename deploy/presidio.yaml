@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: presidio
+  namespace: default
+  labels:
+    app: presidio
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: presidio
+  template:
+    metadata:
+      labels:
+        app: presidio
+    spec:
+      containers:
+        - name: analyzer
+          image: dlp-presidio:mvp
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            # Пути относительно WORKDIR=/usr/bin/presidio-analyzer, как в базовом образе.
+            # Значения совпадают с ENV образа и продублированы здесь для проверяемости.
+            - name: NLP_CONF_FILE
+              value: presidio_analyzer/conf/default.yaml
+            - name: RECOGNIZER_REGISTRY_CONF_FILE
+              value: presidio_analyzer/conf/default_recognizers.yaml
+            - name: ANALYZER_CONF_FILE
+              value: presidio_analyzer/conf/default_analyzer.yaml
+            - name: PORT
+              value: "3000"
+          # Загрузка двух больших моделей spaCy в память занимает минуты —
+          # readiness не должен убить под раньше времени.
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+            limits:
+              cpu: "2"
+              memory: 4Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: presidio
+  namespace: default
+  labels:
+    app: presidio
+spec:
+  type: ClusterIP
+  selector:
+    app: presidio
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

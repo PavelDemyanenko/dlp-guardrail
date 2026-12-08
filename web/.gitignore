@@ -1,0 +1,7 @@
+# Зависимости и артефакты сборки Next.js (демо-страница).
+# Пути относительны каталога web/, так как файл лежит в web/.gitignore.
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*

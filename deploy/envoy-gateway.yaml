@@ -1,0 +1,36 @@
+# GatewayClass и Gateway для Envoy Gateway.
+#
+# ВАЖНО: официальный install.yaml релиза Envoy Gateway GatewayClass НЕ содержит —
+# его обязательно объявлять самому (проверено на v1.2.8 и v1.10.0: 33 и 41
+# документ, GatewayClass среди них нет).
+#
+# Data-plane поды и Service создаются контроллером в ЕГО namespace
+# `envoy-gateway-system`, а не в namespace Gateway, и помечаются метками
+# gateway.envoyproxy.io/owning-gateway-name=envoy-dlp-gateway и
+# .../owning-gateway-namespace=default. Именно их учитывает
+# deploy/cilium-network-policy.yaml.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+  labels:
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: envoy-dlp-gateway
+  namespace: default
+  labels:
+    app.kubernetes.io/part-of: dlp-guardrail
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Same

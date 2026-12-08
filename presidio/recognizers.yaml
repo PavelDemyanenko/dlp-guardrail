@@ -1,0 +1,39 @@
+# Конфигурация реестра recognizers.
+#
+# Штатный presidio_analyzer/conf/default_recognizers.yaml регистрирует
+# CreditCardRecognizer только для en/es/it/pl, а EmailRecognizer не имеет явного
+# списка языков и наследует глобальный supported_languages: [en]. В результате при
+# language: "ru" паттернные recognizers не запускаются ВОВСЕ и Presidio возвращает
+# только NER-сущности (PERSON) — CREDIT_CARD и EMAIL_ADDRESS не находятся никогда.
+#
+# Поэтому объявлен минимальный набор, точно соответствующий поддерживаемой
+# границе сущностей (PERSON, CREDIT_CARD, EMAIL_ADDRESS), и оба паттернных
+# явно зарегистрированы для ru и en. PERSON поставляется NER-моделью
+# (ru_core_news_lg / en_core_web_lg) и отдельного recognizer'а не требует.
+#
+# Отказ от прочих штатных recognizers (US/ES/IT/PL/IN, IBAN, IP, URL, Phone, Date,
+# Crypto) сознательный: они не входят в поддерживаемый набор сущностей, дают ложные
+# срабатывания на русских текстах и увеличивают время анализа, которое ограничено
+# бюджетом p99 < 100 мс.
+#
+
+supported_languages:
+  - en
+  - ru
+
+global_regex_flags: 26
+
+recognizers:
+  - name: CreditCardRecognizer
+    supported_languages:
+      - language: en
+        context: [credit, card, visa, mastercard, cc, amex, discover, jcb, diners, maestro, instapayment]
+      - language: ru
+        context: [карта, карты, карту, карте, номер, банковская, кредитная, visa, mastercard, мир]
+    type: predefined
+
+  - name: EmailRecognizer
+    supported_languages:
+      - en
+      - ru
+    type: predefined

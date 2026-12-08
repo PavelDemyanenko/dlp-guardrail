@@ -1,0 +1,14 @@
+# Артефакты сборки Go-адаптера
+/adapter/adapter
+*.test
+*.out
+coverage.*
+
+# Сгенерированный отчёт k6 (пересоздаётся каждым прогоном make bench)
+test/k6-summary.json
+
+# Локальное окружение и редакторы
+.env
+.env.local
+.idea/
+.vscode/

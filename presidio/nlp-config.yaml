@@ -1,0 +1,17 @@
+nlp_engine_name: spacy
+models:
+  - lang_code: ru
+    model_name: ru_core_news_lg
+  - lang_code: en
+    model_name: en_core_web_lg
+
+ner_model_configuration:
+  model_to_presidio_entity_mapping:
+    PER: PERSON
+    PERSON: PERSON
+    LOC: LOCATION
+    GPE: LOCATION
+    ORG: ORGANIZATION
+  low_confidence_score_multiplier: 0.4
+  low_score_entity_names:
+    - ORG
