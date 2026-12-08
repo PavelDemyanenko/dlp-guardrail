@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: paveldemyanenko
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: dlp-guardrail-adapter
+            context: adapter
+          - image: dlp-guardrail-presidio
+            context: presidio
+          - image: dlp-guardrail-demo-app
+            context: demo-app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=raw,value=latest
+      - id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Record digest
+        run: |
+          echo "${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}@${{ steps.build.outputs.digest }}" > digest.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.image }}
+          path: digest.txt
+          retention-days: 1
+
+  release:
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - name: Build SHA256SUMS
+        run: |
+          : > SHA256SUMS
+          for f in digests/*.txt; do
+            ref=$(cat "$f")
+            image=${ref%%@*}
+            digest=${ref##*@}
+            echo "${digest#sha256:}  ${image}" >> SHA256SUMS
+          done
+          sort -k2 -o SHA256SUMS SHA256SUMS
+          cat SHA256SUMS
+      - name: Publish container packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for pkg in dlp-guardrail-adapter dlp-guardrail-presidio dlp-guardrail-demo-app; do
+            gh api -X PATCH "/user/packages/container/${pkg}/visibility" -f visibility=public || true
+          done
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: SHA256SUMS
+          body: |
+            DLP Guardrail for Kubernetes 0.1.0 — see [CHANGELOG.md](https://github.com/PavelDemyanenko/dlp-guardrail/blob/main/CHANGELOG.md) for details.
+
+            ## Install
+
+            ```bash
+            # Prebuilt images from GHCR (no local Docker build)
+            make up PREBUILT=1
+
+            # Or build everything from source
+            make up
+            ```
+
+            Images: `ghcr.io/paveldemyanenko/dlp-guardrail-{adapter,presidio,demo-app}:0.1.0` (also tagged `latest`).
+
+            Full guide: README. Checksums: SHA256SUMS.

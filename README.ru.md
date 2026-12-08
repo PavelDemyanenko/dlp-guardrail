@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/PavelDemyanenko/dlp-guardrail/actions/workflows/ci.yml"><img src="https://github.com/PavelDemyanenko/dlp-guardrail/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://github.com/PavelDemyanenko/dlp-guardrail/releases"><img src="https://img.shields.io/github/v/release/PavelDemyanenko/dlp-guardrail" alt="Релиз"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="Лицензия MIT"></a>
   <img src="https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go" alt="Go 1.22+">
   <img src="https://img.shields.io/badge/Kubernetes-1.31%2B-326CE5?logo=kubernetes" alt="Kubernetes 1.31+">
@@ -103,6 +104,13 @@ make bench     # k6: 100 RPS / 30 s, порог p99 < 100 ms
 make web       # демо-страница на http://localhost:3210/demo
 make dashboard # Grafana на http://localhost:3000 (admin/admin)
 make down      # удалить профиль minikube
+```
+
+Готовые образы из GHCR (без локальной сборки — у Presidio она самая долгая,
+скачивание spaCy-моделей):
+
+```bash
+make up PREBUILT=1   # тянет ghcr.io/paveldemyanenko/dlp-guardrail-{presidio,adapter,demo-app}:0.1.0
 ```
 
 `make demo` завершается сводкой PASS/FAIL; здоровый стек проходит все проверки,

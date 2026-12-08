@@ -19,18 +19,32 @@ LOCAL_GATEWAY_PORT ?= 10080
 # если порт уже занят другим процессом на хосте.
 GRAFANA_LOCAL_PORT ?= 3000
 
+REGISTRY ?= ghcr.io/paveldemyanenko
+VERSION  ?= 0.1.0
 IMAGES = dlp-presidio:mvp dlp-adapter:mvp dlp-demo-app:mvp
 
-.PHONY: up build-images load-images envoy-gateway test demo bench web dashboard logs down
+.PHONY: up build-images pull-images load-images envoy-gateway test demo bench web dashboard logs down
 
 build-images:
 	docker build -t dlp-presidio:mvp ./presidio
 	docker build -t dlp-adapter:mvp ./adapter
 	docker build -t dlp-demo-app:mvp ./demo-app
 
+# Готовые образы из GHCR: не требуется локальная сборка (у Presidio она самая
+# долгая — скачивание spaCy-моделей). Запуск: make up PREBUILT=1
+pull-images:
+	docker pull $(REGISTRY)/dlp-guardrail-presidio:$(VERSION) && docker tag $(REGISTRY)/dlp-guardrail-presidio:$(VERSION) dlp-presidio:mvp
+	docker pull $(REGISTRY)/dlp-guardrail-adapter:$(VERSION) && docker tag $(REGISTRY)/dlp-guardrail-adapter:$(VERSION) dlp-adapter:mvp
+	docker pull $(REGISTRY)/dlp-guardrail-demo-app:$(VERSION) && docker tag $(REGISTRY)/dlp-guardrail-demo-app:$(VERSION) dlp-demo-app:mvp
+
+ifeq ($(PREBUILT),1)
+load-images: pull-images
+else
+load-images: build-images
+endif
 # minikube с драйвером docker работает на containerd, поэтому `minikube docker-env`
 # складывает образы в docker-демон, который kubelet не видит. Грузим в узел явно.
-load-images: build-images
+load-images:
 	$(foreach img,$(IMAGES),minikube -p $(MINIKUBE_PROFILE) image load $(img) && ) true
 
 envoy-gateway:
