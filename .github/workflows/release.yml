@@ -55,11 +55,11 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Record digest
         run: |
-          echo "${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}@${{ steps.build.outputs.digest }}" > digest.txt
+          echo "${{ env.REGISTRY }}/${{ env.OWNER }}/${{ matrix.image }}@${{ steps.build.outputs.digest }}" > "${{ matrix.image }}.txt"
       - uses: actions/upload-artifact@v7
         with:
           name: digest-${{ matrix.image }}
-          path: digest.txt
+          path: ${{ matrix.image }}.txt
           retention-days: 1
 
   release:
@@ -72,13 +72,15 @@ jobs:
           path: digests
           merge-multiple: true
       - name: Build SHA256SUMS
+        env:
+          VERSION: ${{ github.ref_name }}
         run: |
           : > SHA256SUMS
           for f in digests/*.txt; do
             ref=$(cat "$f")
             image=${ref%%@*}
             digest=${ref##*@}
-            echo "${digest#sha256:}  ${image}" >> SHA256SUMS
+            echo "${digest#sha256:}  ${image}:${VERSION#v}" >> SHA256SUMS
           done
           sort -k2 -o SHA256SUMS SHA256SUMS
           cat SHA256SUMS
